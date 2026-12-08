@@ -44,7 +44,11 @@ import { matchesIndiaLocationFilter } from './src/lib/india.ts';
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, status: 'healthy' });
+});
 
 app.use(express.json({ limit: '10mb' }));
 
@@ -2784,11 +2788,19 @@ async function startServer() {
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');
-    if (fs.existsSync(distDir)) {
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    if (fs.existsSync(distDir) && fs.existsSync(indexHtmlPath)) {
       app.use(express.static(distDir));
-      app.get('*', (_req, res) => {
-        res.sendFile(path.join(distDir, 'index.html'));
+      app.all('/api/*', (_req, res) => {
+        res.status(404).json({ error: 'API endpoint not found.' });
       });
+      app.get('*', (_req, res) => {
+        res.sendFile(indexHtmlPath);
+      });
+    } else {
+      console.error(
+        `Production frontend build not found at ${distDir}. Run "npm run build" before starting the server.`
+      );
     }
   } else {
     const { createServer: createViteServer } = await import('vite');
